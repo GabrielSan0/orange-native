@@ -203,9 +203,9 @@ private fun OrangeTopBar(
 
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 TopPillButton("Packs", onGraphicPacks)
-                TopPillButton("Titles", onTitleManager)
-                TopPillButton("Refresh", onRefresh)
-                TopPillButton("Settings", onSettings, highlighted = true)
+                TopPillButton("Títulos", onTitleManager)
+                TopPillButton("Actualizar", onRefresh)
+                TopPillButton("Ajustes", onSettings, highlighted = true)
             }
         }
 
@@ -214,7 +214,7 @@ private fun OrangeTopBar(
         OutlinedTextField(
             value = searchQuery,
             onValueChange = onSearchChange,
-            placeholder = { Text("Search Wii U games (e.g. Mario Kart 8)...") },
+            placeholder = { Text("Buscar juegos de Wii U (ej. Mario Kart 8)...") },
             singleLine = true,
             shape = RoundedCornerShape(14.dp),
             colors = OutlinedTextFieldDefaults.colors(
@@ -270,7 +270,7 @@ private fun ActiveBuildBanner(
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "Building ${state.gameName}  (${(animatedProgress * 100).toInt()}%)",
+                        text = "Compilando ${state.gameName}  (${(animatedProgress * 100).toInt()}%)",
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurface,
                         maxLines = 1,
@@ -285,7 +285,7 @@ private fun ActiveBuildBanner(
                     )
                 }
                 TextButton(onClick = onCancel) {
-                    Text("Cancel", color = OrangeColors.DangerRed, fontWeight = FontWeight.Bold)
+                    Text("Cancelar", color = OrangeColors.DangerRed, fontWeight = FontWeight.Bold)
                 }
             }
             Spacer(modifier = Modifier.height(8.dp))
@@ -359,9 +359,9 @@ private fun OrangeGameCoverCard(
                 ) {
                     Text(
                         text = when {
-                            isBuilding -> "BUILDING ${(animatedProg * 100).toInt()}%"
-                            isBuilt -> "READY · AOT"
-                            else -> "TAP TO BUILD"
+                            isBuilding -> "BUILD ${(animatedProg * 100).toInt()}%"
+                            isBuilt -> "LISTO · AOT"
+                            else -> "TOCA PARA BUILD"
                         },
                         color = Color.White,
                         fontSize = 10.sp,
@@ -434,14 +434,14 @@ private fun EmptyLibraryCard(
                 modifier = Modifier.padding(24.dp),
             ) {
                 Text(
-                    text = "Welcome to Orange Native",
+                    text = "Bienvenido a Orange Native",
                     style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.ExtraBold,
                     color = OrangeColors.OrangePrimary,
                 )
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(
-                    text = "Add your legal Wii U games folder (.wua, .wud, .wux or extracted code/content/meta), select a game, tap Build, and play smoothly on Android.",
+                    text = "Agrega tu carpeta de juegos legales de Wii U (.wua, carpetas NUS o code/content/meta), toca un juego, dale a Build y juega súper fluido en Android.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -452,10 +452,10 @@ private fun EmptyLibraryCard(
                         colors = ButtonDefaults.buttonColors(containerColor = OrangeColors.OrangePrimary),
                         shape = RoundedCornerShape(14.dp),
                     ) {
-                        Text("Add Games Folder & Keys", fontWeight = FontWeight.Bold, color = Color.White)
+                        Text("Agregar carpeta de juegos", fontWeight = FontWeight.Bold, color = Color.White)
                     }
                     TextButton(onClick = onRefresh) {
-                        Text("Refresh", color = OrangeColors.OrangePrimary, fontWeight = FontWeight.Bold)
+                        Text("Actualizar", color = OrangeColors.OrangePrimary, fontWeight = FontWeight.Bold)
                     }
                 }
             }

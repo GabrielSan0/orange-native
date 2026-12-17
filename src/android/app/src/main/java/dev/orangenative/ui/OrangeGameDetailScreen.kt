@@ -98,10 +98,10 @@ fun OrangeGameDetailScreen(
             containerColor = Color.Transparent,
             topBar = {
                 TopAppBar(
-                    title = { Text(game.name ?: "Wii U Title", fontWeight = FontWeight.Bold) },
+                    title = { Text(game.name ?: "Juego de Wii U", fontWeight = FontWeight.Bold) },
                     navigationIcon = {
                         TextButton(onClick = navigateBack) {
-                            Text("← Back", color = OrangeColors.OrangePrimary, fontWeight = FontWeight.Bold)
+                            Text("← Atrás", color = OrangeColors.OrangePrimary, fontWeight = FontWeight.Bold)
                         }
                     },
                     colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
@@ -152,7 +152,7 @@ fun OrangeGameDetailScreen(
                                 color = if (isBuilt) OrangeColors.LeafGreen else OrangeColors.OrangePrimary,
                             ) {
                                 Text(
-                                    text = if (isBuilt) "ORANGE PACK READY" else "BUILD RECOMMENDED",
+                                    text = if (isBuilt) "ORANGE PACK LISTO" else "BUILD RECOMENDADO",
                                     color = Color.White,
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.ExtraBold,
@@ -173,13 +173,13 @@ fun OrangeGameDetailScreen(
                     ) {
                         Column(modifier = Modifier.padding(14.dp)) {
                             Text(
-                                text = "Mario Kart 8 Profile Active",
+                                text = "Perfil de Mario Kart 8 activo",
                                 fontWeight = FontWeight.ExtraBold,
                                 color = OrangeColors.OrangePrimary,
                             )
                             Spacer(modifier = Modifier.height(4.dp))
                             Text(
-                                text = "Includes FFL Mii NaN patch, H.264 MKTV support, and Adreno Turnip Vulkan 1.3 tuning. Make sure your legal mlc01/sys/title/0005001b/ Mii data is installed for Mii heads.",
+                                text = "Incluye parche FFL para Miis, decodificación H.264 y optimización Vulkan 1.3 para Adreno/Turnip. Si quieres cabezas de Mii, copia tu carpeta legal mlc01/sys/title/0005001b/.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurface,
                             )
@@ -203,7 +203,7 @@ fun OrangeGameDetailScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Text(
-                                    text = "Building Orange Pack...",
+                                    text = "Compilando Orange Pack...",
                                     style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.ExtraBold,
                                     color = OrangeColors.OrangePrimary,
@@ -227,7 +227,7 @@ fun OrangeGameDetailScreen(
                             )
                             Spacer(modifier = Modifier.height(10.dp))
                             Text(
-                                text = "Stage ${buildState.stage}/${buildState.totalStages}: ${buildState.statusMessage}",
+                                text = "Etapa ${buildState.stage}/${buildState.totalStages}: ${buildState.statusMessage}",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -238,7 +238,7 @@ fun OrangeGameDetailScreen(
                                 border = BorderStroke(1.dp, OrangeColors.DangerRed),
                                 modifier = Modifier.fillMaxWidth(),
                             ) {
-                                Text("Cancel Build", color = OrangeColors.DangerRed, fontWeight = FontWeight.Bold)
+                                Text("Cancelar Build", color = OrangeColors.DangerRed, fontWeight = FontWeight.Bold)
                             }
                         }
                     }
@@ -253,7 +253,7 @@ fun OrangeGameDetailScreen(
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Text(
-                            text = "Last build failed: ${packInfo.lastError}",
+                            text = "Error en el último Build: ${packInfo.lastError}",
                             color = MaterialTheme.colorScheme.onSurface,
                             style = MaterialTheme.typography.bodySmall,
                             modifier = Modifier.padding(14.dp),
@@ -272,7 +272,7 @@ fun OrangeGameDetailScreen(
                                 .fillMaxWidth()
                                 .height(56.dp),
                         ) {
-                            Text("PLAY (ORANGE AOT READY)", fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
+                            Text("JUGAR (ORANGE AOT LISTO)", fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
                         }
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -294,14 +294,14 @@ fun OrangeGameDetailScreen(
                                 border = BorderStroke(1.dp, OrangeColors.OrangePrimary),
                                 modifier = Modifier.weight(1f),
                             ) {
-                                Text("Rebuild Pack", color = OrangeColors.OrangePrimary, fontWeight = FontWeight.Bold)
+                                Text("Recompilar Pack", color = OrangeColors.OrangePrimary, fontWeight = FontWeight.Bold)
                             }
                             OutlinedButton(
                                 onClick = { OrangeBuildManager.deletePack(game.titleId) },
                                 shape = RoundedCornerShape(14.dp),
                                 modifier = Modifier.weight(1f),
                             ) {
-                                Text("Clear Pack", fontWeight = FontWeight.Bold)
+                                Text("Borrar Pack", fontWeight = FontWeight.Bold)
                             }
                         }
                     } else {
@@ -310,7 +310,7 @@ fun OrangeGameDetailScreen(
                                 OrangeBuildManager.startBuild(
                                     context = context,
                                     titleId = game.titleId,
-                                    gameName = game.name ?: "Wii U Title",
+                                    gameName = game.name ?: "Juego de Wii U",
                                     launchPath = game.path,
                                     enableAotCpu = enableAotCpu,
                                     enableAotShaders = enableAotShaders,
@@ -323,14 +323,14 @@ fun OrangeGameDetailScreen(
                                 .fillMaxWidth()
                                 .height(56.dp),
                         ) {
-                            Text("BUILD ORANGE PACK", fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
+                            Text("HACER BUILD (ORANGE PACK)", fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
                         }
                         OutlinedButton(
                             onClick = { onPlayGame(game) },
                             shape = RoundedCornerShape(14.dp),
                             modifier = Modifier.fillMaxWidth(),
                         ) {
-                            Text("Play directly (without AOT Build)", fontWeight = FontWeight.SemiBold)
+                            Text("Jugar directo (sin Build AOT)", fontWeight = FontWeight.SemiBold)
                         }
                     }
                 }
@@ -343,14 +343,14 @@ fun OrangeGameDetailScreen(
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text("Orange AOT Build Pipeline", fontWeight = FontWeight.ExtraBold, color = OrangeColors.OrangePrimary)
+                        Text("Motor de Build AOT de Orange", fontWeight = FontWeight.ExtraBold, color = OrangeColors.OrangePrimary)
                         if (packInfo != null && packInfo.isReady) {
                             val mb = packInfo.aotCpuCodeBytes / (1024.0 * 1024.0)
                             val kb = packInfo.vkDriverCacheBytes / 1024.0
                             Text(
-                                text = "ARM64 AOT: ${packInfo.aotCpuFunctions} functions (${"%.1f".format(mb)} MB)\n" +
+                                text = "ARM64 AOT: ${packInfo.aotCpuFunctions} funciones (${"%.1f".format(mb)} MB)\n" +
                                     "Shaders: ${packInfo.spirvShaders} SPIR-V · ${packInfo.vkPipelines} Vulkan PSOs\n" +
-                                    "GPU Driver: ${packInfo.gpuDriverName.ifBlank { "System Vulkan" }} (${"%.0f".format(kb)} KB cache)",
+                                    "Driver GPU: ${packInfo.gpuDriverName.ifBlank { "Vulkan del sistema" }} (${"%.0f".format(kb)} KB caché)",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -361,9 +361,9 @@ fun OrangeGameDetailScreen(
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
-                                Text("Precompile PowerPC → ARM64 (AOT)", fontWeight = FontWeight.SemiBold)
+                                Text("Precompilar PowerPC → ARM64 (AOT)", fontWeight = FontWeight.SemiBold)
                                 Text(
-                                    "Compiles RPX functions into a relocatable native ARM64 cache",
+                                    "Compila el juego a caché nativo ARM64 antes de jugar",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
@@ -380,9 +380,9 @@ fun OrangeGameDetailScreen(
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
-                                Text("Prewarm SPIR-V & Vulkan PSOs", fontWeight = FontWeight.SemiBold)
+                                Text("Precalentar Shaders SPIR-V y PSOs", fontWeight = FontWeight.SemiBold)
                                 Text(
-                                    "Builds driver shader cache headlessly before launching",
+                                    "Genera el caché Vulkan del driver para eliminar tirones",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
@@ -404,16 +404,16 @@ fun OrangeGameDetailScreen(
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Column(modifier = Modifier.padding(vertical = 4.dp)) {
-                        ConfigRow("Controllers & GamePad Mapping", "Configure physical controllers, touch overlay & motion") {
+                        ConfigRow("Controles y Mapeo de GamePad", "Configura mandos físicos, controles táctiles y giroscopio") {
                             onEditControllers(game)
                         }
-                        ConfigRow("Game Profile & GPU Driver (Turnip)", "Select Turnip/System driver, FSR/GSR, FrameGen & GamePad crop") {
+                        ConfigRow("Perfil del Juego y Driver GPU (Turnip)", "Elige driver Turnip/Sistema, FSR/GSR, FrameGen y GamePad") {
                             onEditProfile(game)
                         }
-                        ConfigRow("Graphic Packs & Mods", "Resolution, FPS++, aspect ratio & community packs") {
+                        ConfigRow("Graphic Packs y Mods", "Resolución, FPS++, relación de aspecto y mejoras") {
                             onOpenGraphicPacks()
                         }
-                        ConfigRow("Title Information", "Paths, region, playtime & version details") {
+                        ConfigRow("Información del Título", "Ruta, región, tiempo jugado y versión") {
                             onOpenTitleInfo(game)
                         }
                     }
