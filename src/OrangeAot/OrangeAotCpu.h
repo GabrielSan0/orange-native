@@ -6,9 +6,6 @@
 #include <string>
 #include <vector>
 
-struct PPCRecFunction_t;
-struct PPCRecompilerInstanceData_t;
-
 namespace OrangeAot
 {
 	inline constexpr size_t kOrangeMaxHostCalls = 128;

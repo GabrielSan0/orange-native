@@ -78,7 +78,7 @@ namespace
 	{
 		if (!listener || !onProgressMid)
 			return;
-		jstring jMsg = JNIUtils::toJString(env, message);
+		jstring jMsg = JNIUtils::ToJString(env, message);
 		env->CallVoidMethod(listener, onProgressMid, static_cast<jint>(stage), static_cast<jint>(totalStages), static_cast<jint>(current), static_cast<jint>(total), jMsg);
 		env->DeleteLocalRef(jMsg);
 	}
@@ -87,11 +87,11 @@ namespace
 	{
 		jclass cls = env->FindClass("dev/orangenative/bridge/NativeOrangeAot$PackInfo");
 		jmethodID ctor = env->GetMethodID(cls, "<init>", "(JILjava/lang/String;IJIIJLjava/lang/String;Ljava/lang/String;JLjava/lang/String;Ljava/lang/String;)V");
-		jstring jRpxHash = JNIUtils::toJString(env, info.rpxSha256);
-		jstring jDriverName = JNIUtils::toJString(env, info.gpuDriverName);
-		jstring jDriverUuid = JNIUtils::toJString(env, info.gpuPipelineUuid);
-		jstring jStatus = JNIUtils::toJString(env, info.status);
-		jstring jLastErr = JNIUtils::toJString(env, info.lastError);
+		jstring jRpxHash = JNIUtils::ToJString(env, info.rpxSha256);
+		jstring jDriverName = JNIUtils::ToJString(env, info.gpuDriverName);
+		jstring jDriverUuid = JNIUtils::ToJString(env, info.gpuPipelineUuid);
+		jstring jStatus = JNIUtils::ToJString(env, info.status);
+		jstring jLastErr = JNIUtils::ToJString(env, info.lastError);
 
 		jobject obj = env->NewObject(
 			cls,
@@ -158,7 +158,7 @@ Java_dev_orangenative_bridge_NativeOrangeAot_nativeBuildGame(
 	jobject listener)
 {
 	const uint64_t titleId = static_cast<uint64_t>(jTitleId);
-	const std::string launchPath = JNIUtils::toString(env, jLaunchPath);
+	const std::string launchPath = JNIUtils::FromJString(env, jLaunchPath);
 
 	jclass listenerCls = listener ? env->GetObjectClass(listener) : nullptr;
 	jmethodID onProgressMid = listenerCls ? env->GetMethodID(listenerCls, "onProgress", "(IIIILjava/lang/String;)V") : nullptr;
@@ -188,7 +188,7 @@ Java_dev_orangenative_bridge_NativeOrangeAot_nativeBuildGame(
 	{
 		// Stage 1: Validate & mount title
 		EmitProgress(env, listener, onProgressMid, 1, kTotalStages, 0, 1, "Validating Wii U title files...");
-		TitleInfo titleInfo(launchPath);
+		TitleInfo titleInfo(_utf8ToPath(launchPath));
 		if (!titleInfo.IsValid() || titleInfo.GetFormat() == TitleInfo::TitleDataFormat::INVALID_STRUCTURE)
 		{
 			throw std::runtime_error("Invalid Wii U game structure or missing decryption key");

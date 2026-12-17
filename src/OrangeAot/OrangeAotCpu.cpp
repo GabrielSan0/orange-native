@@ -17,8 +17,12 @@
 #include <unistd.h>
 #endif
 
-// Forward declaration from PPCRecompiler.cpp
-extern "C" void* PPCRecompiler_virtualHLE(PPCInterpreter_t* hCPU, uint32 hleFuncId);
+// Forward declarations from BackendAArch64.cpp / PPCRecompiler.cpp
+#if defined(__aarch64__)
+void* PPCRecompiler_virtualHLE(PPCInterpreter_t* ppcInterpreter, uint32 hleFuncId);
+#elif defined(ARCH_X86_64)
+void* ATTR_MS_ABI PPCRecompiler_virtualHLE(PPCInterpreter_t* hCPU, uint32 hleFuncId);
+#endif
 bool PPCRecompiler_CompileAddressForOrangeAot(uint32 ppcAddress, std::vector<OrangeAot::AotEntryPoint>& outEntries, const void*& outCodePtr, size_t& outCodeSize, uint32& outPpcSize);
 
 namespace OrangeAot

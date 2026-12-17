@@ -50,6 +50,14 @@ jobs:
       - name: Checkout submodules
         run: git submodule update --init --recursive
 
+      - name: Cache vcpkg binary archives
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/vcpkg/archives
+          key: vcpkg-arm64-android-${{ hashFiles('vcpkg.json', 'dependencies/vcpkg_overlay_ports/**') }}
+          restore-keys: |
+            vcpkg-arm64-android-
+
       - name: Install system dependencies
         run: |
           sudo apt update -qq

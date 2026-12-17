@@ -65,6 +65,7 @@
 
 // HW interfaces
 #include "Cafe/HW/SI/si.h"
+#include "Cafe/OS/RPL/rpl_structs.h"
 #include "OrangeAot/OrangeAotCpu.h"
 #include "OrangeAot/OrangePack.h"
 
