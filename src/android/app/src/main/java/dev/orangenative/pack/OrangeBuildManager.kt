@@ -60,7 +60,7 @@ object OrangeBuildManager {
     }
 
     fun startBuild(
-        context: Context,
+        @Suppress("UNUSED_PARAMETER") context: Context,
         titleId: Long,
         gameName: String,
         launchPath: String,
@@ -78,18 +78,41 @@ object OrangeBuildManager {
             current = 0,
             total = 1,
             overallProgress = 0.02f,
-            statusMessage = "Starting Orange Native Build...",
+            statusMessage = "Iniciando Orange Native Build...",
         )
 
-        val intent = Intent(context, OrangePackService::class.java).apply {
-            action = OrangePackService.ACTION_START_BUILD
-            putExtra(OrangePackService.EXTRA_TITLE_ID, titleId)
-            putExtra(OrangePackService.EXTRA_GAME_NAME, gameName)
-            putExtra(OrangePackService.EXTRA_LAUNCH_PATH, launchPath)
-            putExtra(OrangePackService.EXTRA_AOT_CPU, enableAotCpu)
-            putExtra(OrangePackService.EXTRA_AOT_SHADERS, enableAotShaders)
+        // Run directly on background IO coroutine to avoid Android 13/14 ForegroundService restrictions
+        scope.launch {
+            try {
+                val result = NativeOrangeAot.nativeBuildGame(
+                    titleId = titleId,
+                    launchPath = launchPath,
+                    enableAotCpu = enableAotCpu,
+                    enableAotShaders = enableAotShaders,
+                    listener = NativeOrangeAot.BuildProgressListener { stage, totalStages, cur, tot, msg ->
+                        onProgressUpdate(titleId, gameName, stage, totalStages, cur, tot, msg)
+                    },
+                )
+                onBuildFinished(result, gameName)
+            } catch (t: Throwable) {
+                val failed = NativeOrangeAot.PackInfo(
+                    titleId = titleId,
+                    gameVersion = 0,
+                    rpxSha256 = "",
+                    aotCpuFunctions = 0,
+                    aotCpuCodeBytes = 0L,
+                    spirvShaders = 0,
+                    vkPipelines = 0,
+                    vkDriverCacheBytes = 0L,
+                    gpuDriverName = "",
+                    gpuPipelineUuid = "",
+                    builtEpochSec = 0L,
+                    status = "failed",
+                    lastError = t.message ?: "Error inesperado durante el Build",
+                )
+                onBuildFinished(failed, gameName)
+            }
         }
-        ContextCompat.startForegroundService(context, intent)
     }
 
     fun cancelBuild() {

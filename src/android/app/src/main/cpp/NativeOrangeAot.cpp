@@ -1,8 +1,10 @@
 #include "JNIUtils.h"
 #include "Cafe/CafeSystem.h"
+#include "Cafe/HW/Espresso/Recompiler/PPCRecompiler.h"
 #include "Cafe/HW/Latte/Renderer/Vulkan/VulkanAPI.h"
 #include "Cafe/HW/Latte/Renderer/Vulkan/VulkanRenderer.h"
 #include "Cafe/TitleList/TitleInfo.h"
+#include "Cafe/TitleList/TitleList.h"
 #include "OrangeAot/OrangeAotCpu.h"
 #include "OrangeAot/OrangeAotShaders.h"
 #include "OrangeAot/OrangePack.h"
@@ -183,35 +185,43 @@ Java_dev_orangenative_bridge_NativeOrangeAot_nativeBuildGame(
 
 	constexpr int kTotalStages = 4;
 	bool success = true;
+	bool titlePrepared = false;
 
 	try
 	{
-		// Stage 1: Validate & mount title
-		EmitProgress(env, listener, onProgressMid, 1, kTotalStages, 0, 1, "Validating Wii U title files...");
-		TitleInfo titleInfo(_utf8ToPath(launchPath));
+		// Stage 1: Validate & mount title (same flow as NativeEmulation_prepareTitle)
+		EmitProgress(env, listener, onProgressMid, 1, kTotalStages, 0, 1, "Validando archivos del juego Wii U...");
+		const fs::path launchFsPath = _utf8ToPath(launchPath);
+		TitleInfo titleInfo(launchFsPath);
 		if (!titleInfo.IsValid() || titleInfo.GetFormat() == TitleInfo::TitleDataFormat::INVALID_STRUCTURE)
 		{
-			throw std::runtime_error("Invalid Wii U game structure or missing decryption key");
+			throw std::runtime_error("Estructura de juego Wii U inválida o falta keys.txt");
 		}
 
-		auto prepStatus = CafeSystem::PrepareForegroundTitle(titleInfo.GetAppTitleId());
+		CafeTitleList::AddTitleFromPath(launchFsPath);
+		TitleId baseTitleId = titleInfo.GetAppTitleId();
+		CafeTitleList::FindBaseTitleId(titleInfo.GetAppTitleId(), baseTitleId);
+
+		auto prepStatus = CafeSystem::PrepareForegroundTitle(baseTitleId);
 		if (prepStatus != CafeSystem::PREPARE_STATUS_CODE::SUCCESS)
 		{
-			throw std::runtime_error("Failed to mount title (check keys.txt / update files)");
+			throw std::runtime_error("No se pudo montar el título (verifica el archivo .wua o carpeta)");
 		}
+		titlePrepared = true;
 		pack.gameVersion = CafeSystem::GetForegroundTitleVersion();
-		EmitProgress(env, listener, onProgressMid, 1, kTotalStages, 1, 1, fmt::format("Title verified (v{})", pack.gameVersion));
+		EmitProgress(env, listener, onProgressMid, 1, kTotalStages, 1, 1, fmt::format("Título verificado (v{})", pack.gameVersion));
 
 		// Stage 2: AOT PowerPC -> PIC ARM64 compilation
 		if (enableAotCpu && !s_buildCancelFlag.load())
 		{
-			EmitProgress(env, listener, onProgressMid, 2, kTotalStages, 0, 1, "Linking RPX & applying game patches...");
+			EmitProgress(env, listener, onProgressMid, 2, kTotalStages, 0, 1, "Enlazando RPX y aplicando parches...");
 			uint32 textStart = 0, textSize = 0;
 			std::string rpxSha256;
 			if (!CafeSystem::OrangePrepareLinkedRpxForAot(textStart, textSize, rpxSha256))
 			{
-				throw std::runtime_error("Unable to link RPX executable for AOT compilation");
+				throw std::runtime_error("No se pudo enlazar el ejecutable RPX para compilación AOT");
 			}
+			PPCRecompiler_allocateRange(textStart, textSize);
 			pack.rpxSha256 = rpxSha256;
 
 			OrangeAot::AotCpuBuildStats cpuStats{};
@@ -301,6 +311,9 @@ Java_dev_orangenative_bridge_NativeOrangeAot_nativeBuildGame(
 		pack.lastError = ex.what();
 		OrangeAot::SavePackInfo(pack);
 	}
+
+	if (titlePrepared)
+		CafeSystem::ShutdownTitle();
 
 	s_buildActive.store(false, std::memory_order_relaxed);
 	if (listenerCls)
