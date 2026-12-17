@@ -61,7 +61,7 @@
         </activity>
 
         <service
-            android:name="dev.orangenative.build.OrangePackService"
+            android:name="dev.orangenative.pack.OrangePackService"
             android:exported="false"
             android:foregroundServiceType="dataSync" />
 

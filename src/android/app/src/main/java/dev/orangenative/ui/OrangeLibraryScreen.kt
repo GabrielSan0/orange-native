@@ -52,7 +52,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import dev.orangenative.bridge.NativeOrangeAot
-import dev.orangenative.build.OrangeBuildManager
+import dev.orangenative.pack.OrangeBuildManager
 import info.cemu.cemu.common.ui.theme.OrangeColors
 import info.cemu.cemu.games.GameIcon
 import info.cemu.cemu.games.list.GamesListViewModel

@@ -1,0 +1,148 @@
+package dev.orangenative.pack
+
+import android.content.Context
+import android.content.Intent
+import androidx.core.content.ContextCompat
+import dev.orangenative.bridge.NativeOrangeAot
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+/**
+ * Central state holder for Orange Native's Peanuts-style Build -> Progress -> Play pipeline.
+ */
+object OrangeBuildManager {
+    data class ActiveBuildState(
+        val titleId: Long = 0L,
+        val gameName: String = "",
+        val isRunning: Boolean = false,
+        val stage: Int = 0,
+        val totalStages: Int = 4,
+        val current: Int = 0,
+        val total: Int = 1,
+        val overallProgress: Float = 0f,
+        val statusMessage: String = "",
+        val errorMessage: String? = null,
+    )
+
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    private val _buildState = MutableStateFlow(ActiveBuildState())
+    val buildState: StateFlow<ActiveBuildState> = _buildState.asStateFlow()
+
+    private val _packMap = MutableStateFlow<Map<Long, NativeOrangeAot.PackInfo>>(emptyMap())
+    val packMap: StateFlow<Map<Long, NativeOrangeAot.PackInfo>> = _packMap.asStateFlow()
+
+    fun refreshPackInfo(titleId: Long) {
+        scope.launch {
+            val info = runCatching { NativeOrangeAot.nativeGetPackInfo(titleId) }.getOrNull()
+            _packMap.update { current ->
+                if (info != null) current + (titleId to info) else current - titleId
+            }
+        }
+    }
+
+    fun refreshAll(titleIds: List<Long>) {
+        scope.launch {
+            val loaded = buildMap {
+                for (id in titleIds) {
+                    val info = runCatching { NativeOrangeAot.nativeGetPackInfo(id) }.getOrNull()
+                    if (info != null) put(id, info)
+                }
+            }
+            _packMap.value = loaded
+        }
+    }
+
+    fun startBuild(
+        context: Context,
+        titleId: Long,
+        gameName: String,
+        launchPath: String,
+        enableAotCpu: Boolean = true,
+        enableAotShaders: Boolean = true,
+    ) {
+        if (_buildState.value.isRunning) return
+
+        _buildState.value = ActiveBuildState(
+            titleId = titleId,
+            gameName = gameName,
+            isRunning = true,
+            stage = 1,
+            totalStages = 4,
+            current = 0,
+            total = 1,
+            overallProgress = 0.02f,
+            statusMessage = "Starting Orange Native Build...",
+        )
+
+        val intent = Intent(context, OrangePackService::class.java).apply {
+            action = OrangePackService.ACTION_START_BUILD
+            putExtra(OrangePackService.EXTRA_TITLE_ID, titleId)
+            putExtra(OrangePackService.EXTRA_GAME_NAME, gameName)
+            putExtra(OrangePackService.EXTRA_LAUNCH_PATH, launchPath)
+            putExtra(OrangePackService.EXTRA_AOT_CPU, enableAotCpu)
+            putExtra(OrangePackService.EXTRA_AOT_SHADERS, enableAotShaders)
+        }
+        ContextCompat.startForegroundService(context, intent)
+    }
+
+    fun cancelBuild() {
+        runCatching { NativeOrangeAot.nativeCancelBuild() }
+        _buildState.update { it.copy(statusMessage = "Cancelling build...") }
+    }
+
+    fun deletePack(titleId: Long) {
+        scope.launch {
+            runCatching { NativeOrangeAot.nativeDeletePack(titleId) }
+            _packMap.update { it - titleId }
+        }
+    }
+
+    internal fun onProgressUpdate(
+        titleId: Long,
+        gameName: String,
+        stage: Int,
+        totalStages: Int,
+        current: Int,
+        total: Int,
+        message: String,
+    ) {
+        val safeStages = totalStages.coerceAtLeast(1)
+        val stageFrac = if (total > 0) (current.toFloat() / total.toFloat()).coerceIn(0f, 1f) else 0f
+        val overall = (((stage - 1).coerceAtLeast(0) + stageFrac) / safeStages.toFloat()).coerceIn(0.02f, 0.99f)
+
+        _buildState.value = ActiveBuildState(
+            titleId = titleId,
+            gameName = gameName,
+            isRunning = true,
+            stage = stage,
+            totalStages = safeStages,
+            current = current,
+            total = total,
+            overallProgress = overall,
+            statusMessage = message,
+        )
+    }
+
+    internal fun onBuildFinished(result: NativeOrangeAot.PackInfo, gameName: String) {
+        _packMap.update { it + (result.titleId to result) }
+        _buildState.value = ActiveBuildState(
+            titleId = result.titleId,
+            gameName = gameName,
+            isRunning = false,
+            stage = if (result.isReady) 4 else 0,
+            totalStages = 4,
+            current = 1,
+            total = 1,
+            overallProgress = if (result.isReady) 1f else 0f,
+            statusMessage = if (result.isReady) "Orange Pack ready!" else (result.lastError.ifBlank { "Build stopped" }),
+            errorMessage = if (result.isFailed) result.lastError else null,
+        )
+    }
+}
