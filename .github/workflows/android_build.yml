@@ -1,0 +1,101 @@
+name: Orange Native Android
+
+on:
+  push:
+    branches:
+      - main
+    tags:
+      - "v*"
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version name without leading v (e.g. 0.1.0-alpha)"
+        required: false
+        type: string
+        default: "0.1.0-alpha"
+
+permissions:
+  actions: read
+  contents: write
+
+env:
+  VCPKG_ROOT: "${{ github.workspace }}/dependencies/vcpkg"
+  VCPKG_FORCE_DOWNLOADED_BINARIES: true
+
+jobs:
+  build:
+    name: Build Orange Native APK (arm64-v8a)
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Determine version
+        id: version
+        run: |
+          if [[ "${{ github.ref_type }}" == "tag" ]]; then
+            VERSION="${GITHUB_REF_NAME#v}"
+          elif [[ -n "${{ inputs.version }}" ]]; then
+            VERSION="${{ inputs.version }}"
+          else
+            VERSION="0.1.0-dev-$(git rev-parse --short HEAD)"
+          fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Checkout submodules
+        run: git submodule update --init --recursive
+
+      - name: Install system dependencies
+        run: |
+          sudo apt update -qq
+          sudo apt install -y gettext ninja-build zip unzip tar curl pkg-config
+
+      - name: Accept Android SDK licenses
+        run: |
+          yes | "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null 2>&1 || true
+
+      - name: Uncompile message catalogs
+        run: |
+          for mo_file in bin/resources/*/cemu.mo; do
+            language_code=$(basename $(dirname "$mo_file"))
+            po_file="src/android/app/src/main/assets/translations/$language_code/cemu.po"
+            mkdir -p "$(dirname "$po_file")"
+            msgunfmt "$mo_file" -o "$po_file" || true
+          done
+
+      - name: Build Orange Native APK
+        env:
+          ANDROID_STORE_FILE_BASE64: ${{ secrets.ANDROID_STORE_FILE_BASE64 }}
+          ANDROID_KEY_STORE_PASSWORD: ${{ secrets.ANDROID_KEY_STORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          EMULATOR_VERSION_NAME: ${{ steps.version.outputs.version }}
+          EMULATOR_VERSION_CODE: ${{ github.run_number }}
+        run: |
+          export JAVA_HOME=$JAVA_HOME_21_X64
+          cd ./src/android
+          chmod +x ./gradlew
+          if [[ -n "$ANDROID_STORE_FILE_BASE64" ]]; then
+            base64 --decode <<< "${ANDROID_STORE_FILE_BASE64}" > store.jks
+            export ANDROID_STORE_FILE=$(pwd)/store.jks
+            ./gradlew assembleRelease
+          else
+            ./gradlew assembleDebug
+          fi
+
+      - name: Prepare APK artifact
+        run: |
+          mkdir -p upload
+          APK_PATH=$(find ./src/android/app/build/outputs/apk -name "*.apk" | head -n 1)
+          cp "$APK_PATH" "upload/Orange-Native-${{ steps.version.outputs.version }}.apk"
+          ls -la upload
+
+      - name: Upload Orange Native APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Orange-Native-${{ steps.version.outputs.version }}
+          path: upload/*.apk

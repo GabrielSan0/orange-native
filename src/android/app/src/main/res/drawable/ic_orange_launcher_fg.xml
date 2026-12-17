@@ -1,0 +1,26 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Orange fruit body -->
+    <path
+        android:fillColor="#FF7A00"
+        android:pathData="M54,30 C70.57,30 84,43.43 84,60 C84,76.57 70.57,90 54,90 C37.43,90 24,76.57 24,60 C24,43.43 37.43,30 54,30 Z" />
+    <!-- Bright citrus highlight -->
+    <path
+        android:fillColor="#FFA938"
+        android:pathData="M44,38 C36,41 31,49 31,58 C31,52 37,44 45,42 Z" />
+    <!-- Subtle deeper shade -->
+    <path
+        android:fillColor="#E85D04"
+        android:pathData="M78,52 C80,66 71,82 54,86 C68,86 81,74 81,58 C81,56 80,54 78,52 Z" />
+    <!-- Stem -->
+    <path
+        android:fillColor="#5C3A21"
+        android:pathData="M52,22 L56,22 L56,32 L52,32 Z" />
+    <!-- Fresh green leaf -->
+    <path
+        android:fillColor="#2E9E5B"
+        android:pathData="M55,27 C62,18 74,18 77,25 C70,32 60,32 55,27 Z" />
+</vector>

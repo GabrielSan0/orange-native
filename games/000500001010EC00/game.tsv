@@ -1,0 +1,25 @@
+# Orange Native — Mario Kart 8 Profile
+# Supports USA (000500001010EC00), EUR (000500001010ED00), JPN (000500001010EB00)
+
+title_id	000500001010EC00
+alt_title_ids	000500001010ED00 000500001010EB00
+name	Mario Kart 8
+engine	sead/agl/gsys (NintendoWare G3d, Ui2d, Vfx, Atk)
+executable	Turbo.rpx
+
+# ---- Orange AOT defaults ----
+aot_cpu	1
+aot_shaders	1
+cpu_mode	multicore_recompiler
+thread_quantum	45000
+
+# ---- Recommended Android 11-16 / Snapdragon Adreno 650 (Galaxy Tab S7) ----
+recommended_driver	turnip
+upscaler	fsr1
+vertex_position_invariance	1
+ffl_nan_patch	1
+h264_required	1
+mii_system_data	mlc01/sys/title/0005001b/10056000
+
+# ---- Shader archive groups in content/ (Yaz0 SARC / BFRES / BFSHA / GSH) ----
+shader_groups	/course/=course /mapobj/=mapobj /driver/=driver /kart/=kart /ui/=ui /effect/=effect /common/=common
