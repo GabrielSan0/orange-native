@@ -82,7 +82,7 @@ fun OrangeGameDetailScreen(
     val packMap by OrangeBuildManager.packMap.collectAsStateWithLifecycle()
     val packInfo = packMap[game.titleId]
 
-    var enableAotCpu by rememberSaveable { mutableStateOf(true) }
+    var enableAotCpu by rememberSaveable { mutableStateOf(false) }
     var enableAotShaders by rememberSaveable { mutableStateOf(true) }
 
     val isThisBuilding = buildState.isRunning && buildState.titleId == game.titleId

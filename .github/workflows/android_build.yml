@@ -92,7 +92,14 @@ jobs:
             export ANDROID_STORE_FILE=$(pwd)/store.jks
             ./gradlew assembleRelease
           else
-            ./gradlew assembleDebug
+            # Generate a temporary signing key so Release (-O3 + LTO, no CEMU_DEBUG_ASSERT) is installable
+            keytool -genkeypair -v -keystore store.jks -storepass orangenative -keypass orangenative \
+              -alias orangenative -keyalg RSA -keysize 2048 -validity 10000 \
+              -dname "CN=Orange Native, OU=Community, O=Orange Native, L=Internet, ST=World, C=US"
+            export ANDROID_STORE_FILE=$(pwd)/store.jks
+            export ANDROID_KEY_STORE_PASSWORD=orangenative
+            export ANDROID_KEY_ALIAS=orangenative
+            ./gradlew assembleRelease
           fi
 
       - name: Prepare APK artifact
