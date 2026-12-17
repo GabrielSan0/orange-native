@@ -2146,6 +2146,55 @@ static void LatteOverlay_getBlackBarArea(bool pad_view, ScreenPosition position,
 	}
 }
 
+static void LatteOverlay_renderOrangePill(const Vector2f& window_size, float fontSize)
+{
+	auto* font = ImGui_GetFont(fontSize);
+	if (!font)
+		return;
+
+	const ImVec2 pos{ window_size.x - 16.0f, 14.0f };
+	const ImVec2 pivot{ 1.0f, 0.0f };
+	ImGui::SetNextWindowPos(pos, ImGuiCond_Always, pivot);
+	ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 12.0f);
+	ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(10.0f, 5.0f));
+	ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 1.0f);
+	ImGui::PushStyleColor(ImGuiCol_WindowBg, ImVec4(0.08f, 0.06f, 0.04f, 0.52f));
+	ImGui::PushStyleColor(ImGuiCol_Border, ImVec4(1.0f, 0.48f, 0.0f, 0.45f));
+	ImGui::PushFont(font);
+
+	if (ImGui::Begin("OrangeHudPill", nullptr, kPopupFlags))
+	{
+		const double shownFps = g_state.frame_gen_active ? g_state.presented_fps : g_state.fps;
+		const double frameMs = shownFps > 0.1 ? (1000.0 / shownFps) : 0.0;
+
+		ImGui::TextColored(ImVec4(1.0f, 0.52f, 0.08f, 1.0f), "FPS");
+		ImGui::SameLine(0.0f, 4.0f);
+		ImGui::TextColored(ImVec4(1.0f, 0.96f, 0.92f, 0.96f), "%.0f", shownFps);
+
+		ImGui::SameLine(0.0f, 8.0f);
+		ImGui::TextColored(ImVec4(0.82f, 0.74f, 0.66f, 0.85f), "%.1f ms", frameMs);
+
+		const sint32 tempDeci = g_battery_temp_decidegrees.load();
+		if (tempDeci > 0)
+		{
+			ImGui::SameLine(0.0f, 8.0f);
+			ImGui::TextColored(ImVec4(0.82f, 0.74f, 0.66f, 0.85f), "%.1f C", tempDeci / 10.0f);
+		}
+
+		const sint32 bat = g_battery_level.load();
+		if (bat >= 0)
+		{
+			ImGui::SameLine(0.0f, 8.0f);
+			ImGui::TextColored(ImVec4(0.82f, 0.74f, 0.66f, 0.85f), "%d%%", bat);
+		}
+	}
+	ImGui::End();
+
+	ImGui::PopFont();
+	ImGui::PopStyleColor(2);
+	ImGui::PopStyleVar(3);
+}
+
 void LatteOverlay_render(bool pad_view)
 {
 	s_render_pad_view = pad_view;
@@ -2209,9 +2258,16 @@ void LatteOverlay_render(bool pad_view)
 		position.y += areaMin.y;
 		if (config.overlay.style == OverlayStyle::kGamePad)
 		{
+#if BOOST_PLAT_ANDROID
+			// Orange Native: sleek, semi-transparent top-right stats pill (no bulky bottom toolbar)
+			LatteOverlay_renderOrangePill(window_size, overlayFontSize * 0.92f);
+			LatteOverlay_publishButtons(pad_view, {});
+			statsInBar = false;
+#else
 			ImVec4 panelRect{};
 			statsInBar = LatteOverlay_renderPanel(position, pivot, direction, overlayFontSize, window_size, areaMin, areaSize, bar, buttons, panelRect);
 			LatteOverlay_publishButtons(pad_view, std::move(buttons), panelRect);
+#endif
 			if (config.overlay.debug)
 			{
 				if (statsInBar)
