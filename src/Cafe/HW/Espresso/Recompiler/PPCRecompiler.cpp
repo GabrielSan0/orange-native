@@ -770,9 +770,16 @@ bool PPCRecompiler_CompileAddressForOrangeAot(uint32 ppcAddress, std::vector<Ora
 	for (const auto& ep : functionEntryPoints)
 		outEntries.push_back({ep.first, ep.second});
 
-	// Note: caller copies the bytes immediately; keep function record clean
 	delete func;
 	return true;
+}
+
+void PPCRecompiler_FreeAotTempCode(const void* codePtr, size_t codeSize)
+{
+#if defined(__aarch64__)
+	if (codePtr && codeSize > 0)
+		PPCRecompiler_cleanupAArch64Code(const_cast<void*>(codePtr), codeSize);
+#endif
 }
 
 // For each Enable call, Disable needs to be called once and vice versa

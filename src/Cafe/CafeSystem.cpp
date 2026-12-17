@@ -1322,15 +1322,36 @@ namespace CafeSystem
 		GraphicPack2::ActivateForCurrentTitle();
 
 		outRpxSha256 = sCurrentRpxSha256;
-		if (applicationRPX && applicationRPX->regionMappingBase_text.GetMPTR() != 0 && applicationRPX->regionSize_text > 0)
+		// Find the exact mapped executable (.text) section range instead of the whole 192MB TEXT_AREA
+		if (applicationRPX)
 		{
-			outTextStart = applicationRPX->regionMappingBase_text.GetMPTR();
-			outTextSize = applicationRPX->regionSize_text;
-		}
-		else
-		{
-			outTextStart = mmuRange_TEXT_AREA.getBase();
-			outTextSize = mmuRange_TEXT_AREA.getSize();
+			uint32 minExec = UINT32_MAX;
+			uint32 maxExec = 0;
+			for (size_t i = 0; i < applicationRPX->sectionTable.size(); ++i)
+			{
+				const auto& sec = applicationRPX->sectionTable[i];
+				const uint32 flags = sec.flags;
+				const uint32 type = sec.type;
+				const uint32 size = sec.sectionSize;
+				if ((flags & SHF_EXECUTE) != 0 && type == SHT_PROGBITS && size > 0 && i < applicationRPX->sectionAddressTable.size())
+				{
+					void* ptr = applicationRPX->sectionAddressTable[i].ptr;
+					if (ptr)
+					{
+						const uint32 vaddr = memory_getVirtualOffsetFromPointer(ptr);
+						if (vaddr >= mmuRange_TEXT_AREA.getBase() && vaddr + size <= mmuRange_TEXT_AREA.getEnd())
+						{
+							if (vaddr < minExec) minExec = vaddr;
+							if (vaddr + size > maxExec) maxExec = vaddr + size;
+						}
+					}
+				}
+			}
+			if (minExec < maxExec)
+			{
+				outTextStart = minExec;
+				outTextSize = maxExec - minExec;
+			}
 		}
 		return !outRpxSha256.empty() && outTextSize > 0;
 	}

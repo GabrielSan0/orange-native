@@ -24,6 +24,7 @@ void* PPCRecompiler_virtualHLE(PPCInterpreter_t* ppcInterpreter, uint32 hleFuncI
 void* ATTR_MS_ABI PPCRecompiler_virtualHLE(PPCInterpreter_t* hCPU, uint32 hleFuncId);
 #endif
 bool PPCRecompiler_CompileAddressForOrangeAot(uint32 ppcAddress, std::vector<OrangeAot::AotEntryPoint>& outEntries, const void*& outCodePtr, size_t& outCodeSize, uint32& outPpcSize);
+void PPCRecompiler_FreeAotTempCode(const void* codePtr, size_t codeSize);
 
 namespace OrangeAot
 {
@@ -248,6 +249,8 @@ namespace OrangeAot
 				totalEntries += static_cast<uint32_t>(rec.entryPoints.size());
 				compiled.push_back(std::move(rec));
 			}
+			// Free temporary per-function mmap immediately to avoid hitting Android vm.max_map_count
+			PPCRecompiler_FreeAotTempCode(codePtr, codeSize);
 
 			if (progressCb && ((i & 0x3Fu) == 0 || i + 1 == candidates.size()))
 			{

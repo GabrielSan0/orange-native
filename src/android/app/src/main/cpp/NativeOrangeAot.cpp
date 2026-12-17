@@ -9,6 +9,7 @@
 #include "OrangeAot/OrangeAotShaders.h"
 #include "OrangeAot/OrangePack.h"
 #include "WindowSystem.h"
+#include "config/ActiveSettings.h"
 
 #include <android/native_window_jni.h>
 #include <atomic>
@@ -248,45 +249,57 @@ Java_dev_orangenative_bridge_NativeOrangeAot_nativeBuildGame(
 			}
 		}
 
-		// Stage 3: Headless Vulkan SPIR-V & PSO prewarm
+		// Stage 3: Headless Vulkan SPIR-V & PSO prewarm (only if transferable caches exist)
 		if (success && enableAotShaders && !s_buildCancelFlag.load())
 		{
-			EmitProgress(env, listener, onProgressMid, 3, kTotalStages, 0, 1, "Initializing headless Vulkan driver...");
-			InitializeGlobalVulkan();
-			HeadlessBuildSurface headlessSurface;
-			WindowSystem::GetWindowInfo().window_main.surface = headlessSurface.window();
+			std::error_code ec;
+			const fs::path trShaders = ActiveSettings::GetCachePath("shaderCache/transferable/{:016x}_shaders.bin", titleId);
+			const fs::path trPipelines = ActiveSettings::GetCachePath("shaderCache/transferable/{:016x}_vkpipeline.bin", titleId);
+			const bool hasTransferable = fs::exists(trShaders, ec) || fs::exists(trPipelines, ec);
 
-			bool createdRenderer = false;
-			if (!g_renderer)
+			if (!hasTransferable)
 			{
-				g_renderer = std::make_unique<VulkanRenderer>();
-				createdRenderer = true;
-			}
-
-			OrangeAot::AotShaderBuildStats shaderStats{};
-			const bool shaderOk = OrangeAot::BuildAotShadersAndPipelines(
-				titleId,
-				shaderStats,
-				[&](uint32_t /*phase*/, uint32_t cur, uint32_t tot, const std::string& msg) {
-					EmitProgress(env, listener, onProgressMid, 3, kTotalStages, static_cast<int>(cur), static_cast<int>(tot), msg);
-				},
-				s_buildCancelFlag);
-
-			if (createdRenderer)
-				g_renderer.reset();
-
-			if (!shaderOk)
-			{
-				success = false;
-				pack.lastError = s_buildCancelFlag.load() ? "Build cancelled" : "Vulkan shader/PSO prewarm failed";
+				EmitProgress(env, listener, onProgressMid, 3, kTotalStages, 1, 1, "Caché SPIR-V listo (se llenará automáticamente al jugar)");
 			}
 			else
 			{
-				pack.spirvShaders = shaderStats.spirvCompiled;
-				pack.vkPipelines = shaderStats.pipelinesCompiled;
-				pack.vkDriverCacheBytes = shaderStats.driverCacheBytes;
-				pack.gpuDriverName = shaderStats.gpuDriverName;
-				pack.gpuPipelineUuid = shaderStats.gpuPipelineUuid;
+				EmitProgress(env, listener, onProgressMid, 3, kTotalStages, 0, 1, "Inicializando driver Vulkan headless...");
+				InitializeGlobalVulkan();
+				HeadlessBuildSurface headlessSurface;
+				WindowSystem::GetWindowInfo().window_main.surface = headlessSurface.window();
+
+				bool createdRenderer = false;
+				if (!g_renderer)
+				{
+					g_renderer = std::make_unique<VulkanRenderer>();
+					createdRenderer = true;
+				}
+
+				OrangeAot::AotShaderBuildStats shaderStats{};
+				const bool shaderOk = OrangeAot::BuildAotShadersAndPipelines(
+					titleId,
+					shaderStats,
+					[&](uint32_t /*phase*/, uint32_t cur, uint32_t tot, const std::string& msg) {
+						EmitProgress(env, listener, onProgressMid, 3, kTotalStages, static_cast<int>(cur), static_cast<int>(tot), msg);
+					},
+					s_buildCancelFlag);
+
+				if (createdRenderer)
+					g_renderer.reset();
+
+				if (!shaderOk)
+				{
+					success = false;
+					pack.lastError = s_buildCancelFlag.load() ? "Build cancelado" : "Falló el precalentamiento Vulkan";
+				}
+				else
+				{
+					pack.spirvShaders = shaderStats.spirvCompiled;
+					pack.vkPipelines = shaderStats.pipelinesCompiled;
+					pack.vkDriverCacheBytes = shaderStats.driverCacheBytes;
+					pack.gpuDriverName = shaderStats.gpuDriverName;
+					pack.gpuPipelineUuid = shaderStats.gpuPipelineUuid;
+				}
 			}
 		}
 
