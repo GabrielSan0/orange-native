@@ -184,7 +184,11 @@ Java_dev_orangenative_bridge_NativeOrangeAot_nativeBuildGame(
 	s_buildCancelFlag.store(false, std::memory_order_relaxed);
 	OrangeAot::SavePackInfo(pack);
 
-	constexpr int kTotalStages = 4;
+	std::error_code preEc;
+	const fs::path trShadersCheck = ActiveSettings::GetCachePath("shaderCache/transferable/{:016x}_shaders.bin", titleId);
+	const fs::path trPipelinesCheck = ActiveSettings::GetCachePath("shaderCache/transferable/{:016x}_vkpipeline.bin", titleId);
+	const bool willPrewarmVulkan = enableAotShaders && (fs::exists(trShadersCheck, preEc) || fs::exists(trPipelinesCheck, preEc));
+	const int kTotalStages = willPrewarmVulkan ? 4 : 3;
 	bool success = true;
 	bool titlePrepared = false;
 
@@ -257,14 +261,9 @@ Java_dev_orangenative_bridge_NativeOrangeAot_nativeBuildGame(
 		// Stage 3: Headless Vulkan SPIR-V & PSO prewarm (only if transferable caches exist)
 		if (success && enableAotShaders && !s_buildCancelFlag.load())
 		{
-			std::error_code ec;
-			const fs::path trShaders = ActiveSettings::GetCachePath("shaderCache/transferable/{:016x}_shaders.bin", titleId);
-			const fs::path trPipelines = ActiveSettings::GetCachePath("shaderCache/transferable/{:016x}_vkpipeline.bin", titleId);
-			const bool hasTransferable = fs::exists(trShaders, ec) || fs::exists(trPipelines, ec);
-
-			if (!hasTransferable)
+			if (!willPrewarmVulkan)
 			{
-				EmitProgress(env, listener, onProgressMid, 3, kTotalStages, 1, 1, "Caché SPIR-V listo (se llenará automáticamente al jugar)");
+				EmitProgress(env, listener, onProgressMid, kTotalStages, kTotalStages, 0, 1, "Caché SPIR-V listo (se llenará automáticamente al jugar)");
 			}
 			else
 			{
@@ -313,14 +312,14 @@ Java_dev_orangenative_bridge_NativeOrangeAot_nativeBuildGame(
 			}
 		}
 
-		// Stage 4: Finalize Orange Pack manifest
+		// Final stage: Finalize Orange Pack manifest
 		if (success && !s_buildCancelFlag.load())
 		{
-			EmitProgress(env, listener, onProgressMid, 4, kTotalStages, 0, 1, "Guardando manifiesto orange-pack.tsv...");
+			EmitProgress(env, listener, onProgressMid, kTotalStages, kTotalStages, 0, 1, "Guardando manifiesto orange-pack.tsv...");
 			pack.status = "ready";
 			pack.lastError.clear();
 			OrangeAot::SavePackInfo(pack);
-			EmitProgress(env, listener, onProgressMid, 4, kTotalStages, 1, 1, "¡Orange Pack listo para jugar!");
+			EmitProgress(env, listener, onProgressMid, kTotalStages, kTotalStages, 1, 1, "¡Orange Pack listo para jugar!");
 		}
 		else
 		{

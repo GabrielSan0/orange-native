@@ -7,6 +7,7 @@ import dev.orangenative.bridge.NativeOrangeAot
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -93,6 +94,18 @@ object OrangeBuildManager {
                         onProgressUpdate(titleId, gameName, stage, totalStages, cur, tot, msg)
                     },
                 )
+                if (result.isReady) {
+                    _buildState.update {
+                        it.copy(
+                            stage = it.totalStages,
+                            current = 1,
+                            total = 1,
+                            overallProgress = 1f,
+                            statusMessage = "¡Orange Pack listo para jugar!",
+                        )
+                    }
+                    delay(550)
+                }
                 onBuildFinished(result, gameName)
             } catch (t: Throwable) {
                 val failed = NativeOrangeAot.PackInfo(
@@ -138,7 +151,21 @@ object OrangeBuildManager {
     ) {
         val safeStages = totalStages.coerceAtLeast(1)
         val stageFrac = if (total > 0) (current.toFloat() / total.toFloat()).coerceIn(0f, 1f) else 0f
-        val overall = (((stage - 1).coerceAtLeast(0) + stageFrac) / safeStages.toFloat()).coerceIn(0.02f, 0.99f)
+        // Realistic weighted progress so heavy stages (CPU AOT & Vulkan PSOs) fill the bar smoothly to 100%
+        val overall = when (safeStages) {
+            3 -> when (stage) {
+                1 -> 0.02f + stageFrac * 0.06f          // 2% -> 8% (Mount & validate)
+                2 -> 0.08f + stageFrac * 0.87f          // 8% -> 95% (AOT PowerPC -> ARM64)
+                else -> 0.95f + stageFrac * 0.05f       // 95% -> 100% (Finalize pack)
+            }
+            4 -> when (stage) {
+                1 -> 0.02f + stageFrac * 0.05f          // 2% -> 7% (Mount & validate)
+                2 -> 0.07f + stageFrac * 0.53f          // 7% -> 60% (AOT PowerPC -> ARM64)
+                3 -> 0.60f + stageFrac * 0.36f          // 60% -> 96% (Vulkan SPIR-V & PSOs)
+                else -> 0.96f + stageFrac * 0.04f       // 96% -> 100% (Finalize pack)
+            }
+            else -> (((stage - 1).coerceAtLeast(0) + stageFrac) / safeStages.toFloat())
+        }.coerceIn(0.02f, 1f)
 
         _buildState.value = ActiveBuildState(
             titleId = titleId,
