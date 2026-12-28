@@ -245,6 +245,7 @@ public:
 	void WaitDeviceIdle() const { vkDeviceWaitIdle(m_logicalDevice); }
 
 	void Initialize() override;
+	void InitializeHeadlessForAot();
 	void Shutdown() override;
 
 	void SwapBuffers(bool swapTV = true, bool swapDRC = true) override;

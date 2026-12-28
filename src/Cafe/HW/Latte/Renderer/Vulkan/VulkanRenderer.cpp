@@ -954,16 +954,20 @@ VulkanRenderer::VulkanRenderer() : Renderer(RendererAPI::Vulkan)
 
 VulkanRenderer::~VulkanRenderer()
 {
-	SubmitCommandBuffer();
+	if (m_state.currentCommandBuffer != VK_NULL_HANDLE)
+		SubmitCommandBuffer();
 	WaitDeviceIdle();
-	WaitCommandBufferFinished(GetCurrentCommandBufferId());
+	if (m_state.currentCommandBuffer != VK_NULL_HANDLE)
+		WaitCommandBufferFinished(GetCurrentCommandBufferId());
 	m_frameGen.reset();
 	// shut down pipeline save thread
 	m_destructionRequested = true;
 	m_pipeline_cache_semaphore.notify();
-	m_pipeline_cache_save_thread.join();
+	if (m_pipeline_cache_save_thread.joinable())
+		m_pipeline_cache_save_thread.join();
 
-	vkDestroyPipelineCache(m_logicalDevice, m_pipeline_cache, nullptr);
+	if (m_pipeline_cache != VK_NULL_HANDLE)
+		vkDestroyPipelineCache(m_logicalDevice, m_pipeline_cache, nullptr);
 
 	if(!m_backbufferBlitDescriptorSetCache.empty())
 	{
@@ -996,7 +1000,8 @@ VulkanRenderer::~VulkanRenderer()
 	vkDestroyDescriptorSetLayout(m_logicalDevice, m_swapchainDescriptorSetLayout, nullptr);
 
 	// shut down imgui
-	ImGui_ImplVulkan_Shutdown();
+	if (m_imguiRenderPass != VK_NULL_HANDLE)
+		ImGui_ImplVulkan_Shutdown();
 
 	// delete null objects
 	DeleteNullObjects();
@@ -2036,6 +2041,13 @@ void VulkanRenderer::Initialize()
 	InitFirstCommandBuffer();
 	CreatePipelineCache();
 	ImguiInit();
+	CreateNullObjects();
+}
+
+void VulkanRenderer::InitializeHeadlessForAot()
+{
+	InitFirstCommandBuffer();
+	CreatePipelineCache();
 	CreateNullObjects();
 }
 

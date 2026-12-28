@@ -276,7 +276,9 @@ Java_dev_orangenative_bridge_NativeOrangeAot_nativeBuildGame(
 				bool createdRenderer = false;
 				if (!g_renderer)
 				{
-					g_renderer = std::make_unique<VulkanRenderer>();
+					auto vkr = std::make_unique<VulkanRenderer>();
+					vkr->InitializeHeadlessForAot();
+					g_renderer = std::move(vkr);
 					createdRenderer = true;
 				}
 
@@ -290,7 +292,10 @@ Java_dev_orangenative_bridge_NativeOrangeAot_nativeBuildGame(
 					s_buildCancelFlag);
 
 				if (createdRenderer)
+				{
 					g_renderer.reset();
+					WindowSystem::GetWindowInfo().window_main.surface = nullptr;
+				}
 
 				if (!shaderOk)
 				{
