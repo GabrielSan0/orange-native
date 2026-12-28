@@ -78,12 +78,21 @@ fun OrangeGameDetailScreen(
     onOpenTitleInfo: (Game) -> Unit,
 ) {
     val context = LocalContext.current
+    val prefs = androidx.compose.runtime.remember(context) {
+        context.getSharedPreferences("orange_aot_prefs", android.content.Context.MODE_PRIVATE)
+    }
     val buildState by OrangeBuildManager.buildState.collectAsStateWithLifecycle()
     val packMap by OrangeBuildManager.packMap.collectAsStateWithLifecycle()
     val packInfo = packMap[game.titleId]
 
-    var enableAotCpu by rememberSaveable { mutableStateOf(false) }
-    var enableAotShaders by rememberSaveable { mutableStateOf(true) }
+    val cpuPrefKey = "aot_cpu_${game.titleId}"
+    val shaderPrefKey = "aot_shaders_${game.titleId}"
+    var enableAotCpu by rememberSaveable(game.titleId) {
+        mutableStateOf(prefs.getBoolean(cpuPrefKey, true))
+    }
+    var enableAotShaders by rememberSaveable(game.titleId) {
+        mutableStateOf(prefs.getBoolean(shaderPrefKey, true))
+    }
 
     val isThisBuilding = buildState.isRunning && buildState.titleId == game.titleId
     val isBuilt = packInfo?.isReady == true
@@ -370,7 +379,10 @@ fun OrangeGameDetailScreen(
                             }
                             Switch(
                                 checked = enableAotCpu,
-                                onCheckedChange = { enableAotCpu = it },
+                                onCheckedChange = {
+                                    enableAotCpu = it
+                                    prefs.edit().putBoolean(cpuPrefKey, it).apply()
+                                },
                                 colors = SwitchDefaults.colors(checkedTrackColor = OrangeColors.OrangePrimary),
                             )
                         }
@@ -389,7 +401,10 @@ fun OrangeGameDetailScreen(
                             }
                             Switch(
                                 checked = enableAotShaders,
-                                onCheckedChange = { enableAotShaders = it },
+                                onCheckedChange = {
+                                    enableAotShaders = it
+                                    prefs.edit().putBoolean(shaderPrefKey, it).apply()
+                                },
                                 colors = SwitchDefaults.colors(checkedTrackColor = OrangeColors.OrangePrimary),
                             )
                         }

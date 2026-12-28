@@ -429,8 +429,10 @@ void cemu_initForGame()
 	// load graphic packs
 	cemuLog_log(LogType::Force, "------- Activate graphic packs -------");
 	GraphicPack2::ActivateForCurrentTitle();
-	// Orange Native: restore precompiled PIC ARM64 code cache if built for this title
+	// Orange Native: restore precompiled PIC ARM64 code cache if built for this title,
+	// and enable hybrid runtime recording to capture any additional functions on exit
 	OrangeAot::TryLoadAotCpuCache(CafeSystem::GetForegroundTitleId(), sCurrentRpxSha256);
+	OrangeAot::BeginRuntimeRecording(CafeSystem::GetForegroundTitleId(), sCurrentRpxSha256);
 	// print audio log
 	IAudioAPI::PrintLogging();
 	IAudioInputAPI::PrintLogging();
@@ -1305,10 +1307,9 @@ namespace CafeSystem
 		}
 	}
 
-	bool OrangePrepareLinkedRpxForAot(uint32& outTextStart, uint32& outTextSize, std::string& outRpxSha256)
+	bool OrangePrepareLinkedRpxForAot(std::vector<std::pair<uint32, uint32>>& outExecSections, std::string& outRpxSha256)
 	{
-		outTextStart = 0;
-		outTextSize = 0;
+		outExecSections.clear();
 		outRpxSha256.clear();
 		sCurrentRpxSha256.clear();
 
@@ -1322,37 +1323,54 @@ namespace CafeSystem
 		GraphicPack2::ActivateForCurrentTitle();
 
 		outRpxSha256 = sCurrentRpxSha256;
-		// Find the exact mapped executable (.text) section range instead of the whole 192MB TEXT_AREA
+		// Collect each individual mapped executable (.text / SHF_EXECUTE) section
+		// so we never scan unmapped gaps between sections.
 		if (applicationRPX)
 		{
-			uint32 minExec = UINT32_MAX;
-			uint32 maxExec = 0;
 			for (size_t i = 0; i < applicationRPX->sectionTable.size(); ++i)
 			{
 				const auto& sec = applicationRPX->sectionTable[i];
 				const uint32 flags = sec.flags;
 				const uint32 type = sec.type;
 				const uint32 size = sec.sectionSize;
-				if ((flags & SHF_EXECUTE) != 0 && type == SHT_PROGBITS && size > 0 && i < applicationRPX->sectionAddressTable.size())
+				if ((flags & SHF_EXECUTE) != 0 && type == SHT_PROGBITS && size >= 8 && i < applicationRPX->sectionAddressTable.size())
 				{
 					void* ptr = applicationRPX->sectionAddressTable[i].ptr;
 					if (ptr)
 					{
 						const uint32 vaddr = memory_getVirtualOffsetFromPointer(ptr);
-						if (vaddr >= mmuRange_TEXT_AREA.getBase() && vaddr + size <= mmuRange_TEXT_AREA.getEnd())
+						if (vaddr >= mmuRange_TEXT_AREA.getBase() && vaddr + size <= mmuRange_TEXT_AREA.getEnd() &&
+						    memory_isAddressRangeAccessible(vaddr, size))
 						{
-							if (vaddr < minExec) minExec = vaddr;
-							if (vaddr + size > maxExec) maxExec = vaddr + size;
+							outExecSections.emplace_back(vaddr, size);
 						}
 					}
 				}
 			}
-			if (minExec < maxExec)
-			{
-				outTextStart = minExec;
-				outTextSize = maxExec - minExec;
-			}
+			std::sort(outExecSections.begin(), outExecSections.end(),
+				[](const auto& a, const auto& b) { return a.first < b.first; });
 		}
-		return !outRpxSha256.empty() && outTextSize > 0;
+		return !outRpxSha256.empty() && !outExecSections.empty();
+	}
+
+	void OrangeShutdownAfterAot()
+	{
+		if (sSystemRunning)
+		{
+			ShutdownTitle();
+			return;
+		}
+		RPLLoader_UnloadAll();
+		PPCRecompiler_Shutdown();
+		GraphicPack2::Reset();
+		UnmountCurrentTitle();
+		UnmountExtras();
+		MlcStorageUnmountAllTitles();
+		UnmountBaseDirectories();
+		DestroyMemorySpace();
+		LaunchSettings::ClearCosArgstr();
+		sForegroundTitleId = 0;
+		sCurrentRpxSha256.clear();
+		applicationRPX = nullptr;
 	}
 }

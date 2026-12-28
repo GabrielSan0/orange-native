@@ -4,12 +4,19 @@
 #include <cstdint>
 #include <functional>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace OrangeAot
 {
 	inline constexpr size_t kOrangeMaxHostCalls = 128;
 	inline constexpr uint32_t kOrangeCodeCacheMagic = 0x31434E4Fu; // "ONC1"
+
+	struct ExecSectionRange
+	{
+		uint32_t start = 0;
+		uint32_t size = 0;
+	};
 
 	struct AotEntryPoint
 	{
@@ -21,6 +28,7 @@ namespace OrangeAot
 	{
 		uint32_t candidateFunctions = 0;
 		uint32_t compiledFunctions = 0;
+		uint32_t skippedFaults = 0;
 		uint32_t totalEntryPoints = 0;
 		uint64_t totalCodeBytes = 0;
 		std::string rpxSha256;
@@ -28,7 +36,7 @@ namespace OrangeAot
 
 	using CpuProgressCallback = std::function<void(uint32_t current, uint32_t total, const std::string& detail)>;
 
-	// Initializes the PIC host-call table inside PPCRecompilerInstanceData_t
+	// Initializes the deterministic PIC host-call table inside PPCRecompilerInstanceData_t
 	// (addressed via x27 = PPC_REC_INSTANCE_REG in BackendAArch64).
 	void InitHostCallTable();
 
@@ -36,8 +44,14 @@ namespace OrangeAot
 	// and returns its index (or UINT32_MAX if the table is full).
 	uint32_t RegisterHostCall(uint64_t hostAddress);
 
-	// Called by BackendAArch64 when a function is compiled; optionally records its
-	// position-independent ARM64 code + entrypoints when recording is active.
+	// Starts/stops hybrid runtime recording of live-compiled ARM64 functions so that
+	// functions missed by static RPX scanning are merged into orange_code.bin on exit.
+	void BeginRuntimeRecording(uint64_t titleId, const std::string& rpxSha256);
+	bool IsRuntimeRecordingActive();
+	void FlushRuntimeRecording();
+
+	// Called when a function is compiled at runtime; records its position-independent
+	// ARM64 code + entrypoints when runtime recording is active.
 	void RecordCompiledAArch64Function(
 		uint32_t ppcAddress,
 		uint32_t ppcSize,
@@ -53,16 +67,16 @@ namespace OrangeAot
 	// Frees the contiguous RX arena when shutting down a title.
 	void ReleaseLoadedAotArena();
 
-	// Scans PowerPC code memory (`[textStart, textStart + textSize)`) for function entrypoints
+	// Scans mapped executable PowerPC sections for function entrypoints
 	// (standard Wii U GHS/PowerPC prologues: `mflr r0` + `stwu r1, -N(r1)` and direct `bl` targets).
-	std::vector<uint32_t> DiscoverPowerPCFunctions(uint32_t textStart, uint32_t textSize);
+	std::vector<std::pair<uint32_t, size_t>> DiscoverPowerPCFunctions(const std::vector<ExecSectionRange>& execSections);
 
-	// Runs an AOT CPU compilation pass over the loaded RPX `.text` region and writes
+	// Runs a hardened AOT CPU compilation pass over the loaded RPX executable sections
+	// on an 8MB-stack worker thread with per-function fault isolation, and writes
 	// `<cachePath>/orange_packs/<titleId>/orange_code.bin`.
 	bool BuildAotCpuCacheFromLoadedMemory(
 		uint64_t titleId,
-		uint32_t textStart,
-		uint32_t textSize,
+		const std::vector<ExecSectionRange>& execSections,
 		const std::string& rpxSha256,
 		AotCpuBuildStats& outStats,
 		const CpuProgressCallback& progressCb,

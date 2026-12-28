@@ -7,7 +7,7 @@
 namespace OrangeAot
 {
 	inline constexpr uint32_t kOrangePackFormatVersion = 1;
-	inline constexpr uint32_t kOrangeAotCpuAbiVersion = 1;
+	inline constexpr uint32_t kOrangeAotCpuAbiVersion = 2;
 
 	struct OrangePackInfo
 	{

@@ -423,6 +423,22 @@ bool PPCRecompiler_makeRecompiledFunctionActive(uint32 initialEntryPoint, PPCFun
 		r.storedRange = s_ppcRecompilerState.functionStorage.storeRange(ppcRecFunc, r.ppcAddress, r.ppcAddress + r.ppcSize);
 	}
 	s_ppcRecompilerState.recompilerSpinlock.unlock();
+
+#if defined(__aarch64__)
+	if (OrangeAot::IsRuntimeRecordingActive() && ppcRecFunc->x86Code && ppcRecFunc->x86Size > 0 && !entryPoints.empty())
+	{
+		std::vector<OrangeAot::AotEntryPoint> aotEntries;
+		aotEntries.reserve(entryPoints.size());
+		for (const auto& ep : entryPoints)
+			aotEntries.push_back({ep.first, ep.second});
+		OrangeAot::RecordCompiledAArch64Function(
+			ppcRecFunc->ppcAddress,
+			ppcRecFunc->ppcSize,
+			ppcRecFunc->x86Code,
+			ppcRecFunc->x86Size,
+			aotEntries);
+	}
+#endif
 	return true;
 }
 
@@ -735,16 +751,36 @@ void PPCRecompiler_Shutdown()
     }
 	s_ppcRecompilerState.recompilerEnableCount = 0;
 	s_ppcRecompilerState.initialized = false;
+	OrangeAot::FlushRuntimeRecording();
 	OrangeAot::ReleaseLoadedAotArena();
 }
 
-bool PPCRecompiler_CompileAddressForOrangeAot(uint32 ppcAddress, std::vector<OrangeAot::AotEntryPoint>& outEntries, const void*& outCodePtr, size_t& outCodeSize, uint32& outPpcSize)
+void PPCRecompiler_FreeAotTempCode(const void* codePtr, size_t allocSize)
+{
+#if defined(__aarch64__)
+	if (codePtr && allocSize > 0)
+		PPCRecompiler_cleanupAArch64Code(const_cast<void*>(codePtr), allocSize);
+#endif
+}
+
+bool PPCRecompiler_CompileAddressForOrangeAot(
+	uint32 ppcAddress,
+	uint32 sectionStart,
+	uint32 sectionEnd,
+	std::vector<OrangeAot::AotEntryPoint>& outEntries,
+	const void*& outCodePtr,
+	size_t& outCodeSize,
+	size_t& outAllocSize,
+	uint32& outPpcSize)
 {
 	outEntries.clear();
 	outCodePtr = nullptr;
 	outCodeSize = 0;
+	outAllocSize = 0;
 	outPpcSize = 0;
 	if (!ppcRecompilerInstanceData || ppcAddress >= PPC_REC_CODE_AREA_END)
+		return false;
+	if (ppcAddress < sectionStart || ppcAddress + 4 > sectionEnd || (ppcAddress & 3u) != 0)
 		return false;
 
 	PPCFunctionBoundaryTracker funcBoundaries;
@@ -753,18 +789,35 @@ bool PPCRecompiler_CompileAddressForOrangeAot(uint32 ppcAddress, std::vector<Ora
 	if (!funcBoundaries.getRangeForAddress(ppcAddress, range) || range.length == 0)
 		return false;
 
+	// Reject bogus/pathological ranges produced by false-positive data/jump-table scans
+	if (range.length > 64 * 1024 || range.startAddress < sectionStart || range.getEndAddress() > sectionEnd)
+		return false;
+	if (funcBoundaries.GetRanges().size() > 64)
+		return false;
+
 	std::set<uint32> entryAddresses;
 	entryAddresses.emplace(ppcAddress);
 	std::vector<std::pair<MPTR, uint32>> functionEntryPoints;
-	PPCRecFunction_t* func = PPCRecompiler_recompileFunction(range, entryAddresses, functionEntryPoints, funcBoundaries);
+	PPCRecFunction_t* func = nullptr;
+	try
+	{
+		func = PPCRecompiler_recompileFunction(range, entryAddresses, functionEntryPoints, funcBoundaries);
+	}
+	catch (...)
+	{
+		return false;
+	}
 	if (!func || !func->x86Code || func->x86Size == 0)
 	{
+		if (func && func->x86Code)
+			PPCRecompiler_FreeAotTempCode(func->x86Code, func->x86AllocSize ? func->x86AllocSize : func->x86Size);
 		delete func;
 		return false;
 	}
 
 	outCodePtr = func->x86Code;
 	outCodeSize = func->x86Size;
+	outAllocSize = func->x86AllocSize ? func->x86AllocSize : func->x86Size;
 	outPpcSize = func->ppcSize;
 	outEntries.reserve(functionEntryPoints.size());
 	for (const auto& ep : functionEntryPoints)
@@ -772,14 +825,6 @@ bool PPCRecompiler_CompileAddressForOrangeAot(uint32 ppcAddress, std::vector<Ora
 
 	delete func;
 	return true;
-}
-
-void PPCRecompiler_FreeAotTempCode(const void* codePtr, size_t codeSize)
-{
-#if defined(__aarch64__)
-	if (codePtr && codeSize > 0)
-		PPCRecompiler_cleanupAArch64Code(const_cast<void*>(codePtr), codeSize);
-#endif
 }
 
 // For each Enable call, Disable needs to be called once and vice versa

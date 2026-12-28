@@ -216,20 +216,25 @@ Java_dev_orangenative_bridge_NativeOrangeAot_nativeBuildGame(
 		if (enableAotCpu && !s_buildCancelFlag.load())
 		{
 			EmitProgress(env, listener, onProgressMid, 2, kTotalStages, 0, 1, "Enlazando RPX y aplicando parches...");
-			uint32 textStart = 0, textSize = 0;
+			std::vector<std::pair<uint32, uint32>> rawSections;
 			std::string rpxSha256;
-			if (!CafeSystem::OrangePrepareLinkedRpxForAot(textStart, textSize, rpxSha256))
+			if (!CafeSystem::OrangePrepareLinkedRpxForAot(rawSections, rpxSha256))
 			{
 				throw std::runtime_error("No se pudo enlazar el ejecutable RPX para compilación AOT");
 			}
-			PPCRecompiler_allocateRange(textStart, textSize);
+			std::vector<OrangeAot::ExecSectionRange> execSections;
+			execSections.reserve(rawSections.size());
+			for (const auto& sec : rawSections)
+			{
+				PPCRecompiler_allocateRange(sec.first, sec.second);
+				execSections.push_back({sec.first, sec.second});
+			}
 			pack.rpxSha256 = rpxSha256;
 
 			OrangeAot::AotCpuBuildStats cpuStats{};
 			const bool cpuOk = OrangeAot::BuildAotCpuCacheFromLoadedMemory(
 				titleId,
-				textStart,
-				textSize,
+				execSections,
 				rpxSha256,
 				cpuStats,
 				[&](uint32_t cur, uint32_t tot, const std::string& msg) {
@@ -240,7 +245,7 @@ Java_dev_orangenative_bridge_NativeOrangeAot_nativeBuildGame(
 			if (!cpuOk)
 			{
 				success = false;
-				pack.lastError = s_buildCancelFlag.load() ? "Build cancelled" : "AOT ARM64 compilation failed";
+				pack.lastError = s_buildCancelFlag.load() ? "Build cancelado" : "Falló la compilación AOT ARM64";
 			}
 			else
 			{
@@ -306,11 +311,11 @@ Java_dev_orangenative_bridge_NativeOrangeAot_nativeBuildGame(
 		// Stage 4: Finalize Orange Pack manifest
 		if (success && !s_buildCancelFlag.load())
 		{
-			EmitProgress(env, listener, onProgressMid, 4, kTotalStages, 0, 1, "Writing orange-pack.tsv...");
+			EmitProgress(env, listener, onProgressMid, 4, kTotalStages, 0, 1, "Guardando manifiesto orange-pack.tsv...");
 			pack.status = "ready";
 			pack.lastError.clear();
 			OrangeAot::SavePackInfo(pack);
-			EmitProgress(env, listener, onProgressMid, 4, kTotalStages, 1, 1, "Orange Pack ready to play!");
+			EmitProgress(env, listener, onProgressMid, 4, kTotalStages, 1, 1, "¡Orange Pack listo para jugar!");
 		}
 		else
 		{
@@ -326,7 +331,7 @@ Java_dev_orangenative_bridge_NativeOrangeAot_nativeBuildGame(
 	}
 
 	if (titlePrepared)
-		CafeSystem::ShutdownTitle();
+		CafeSystem::OrangeShutdownAfterAot();
 
 	s_buildActive.store(false, std::memory_order_relaxed);
 	if (listenerCls)

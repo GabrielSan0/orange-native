@@ -74,8 +74,9 @@ namespace CafeSystem
 
 	void DumpCurrentRPX();
 
-	// Orange Native AOT build helper: links RPX + applies GamePatch + GraphicPacks without launching threads
-	bool OrangePrepareLinkedRpxForAot(uint32& outTextStart, uint32& outTextSize, std::string& outRpxSha256);
+	// Orange Native AOT build helpers: link RPX + apply GamePatch + GraphicPacks without launching threads
+	bool OrangePrepareLinkedRpxForAot(std::vector<std::pair<uint32, uint32>>& outExecSections, std::string& outRpxSha256);
+	void OrangeShutdownAfterAot();
 };
 
 extern RPLModule* applicationRPX;

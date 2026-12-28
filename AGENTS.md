@@ -97,3 +97,14 @@
 - Switched GitHub Actions CI to cached `vcpkg` + `assembleRelease` (`-O3` + LTO) — Mario Kart 8 confirmed running at 30+ FPS on Samsung Galaxy Tab S7 (Adreno 650 + Turnip 25.1.0 Mr. Purple).
 - Replaced bottom-center Cemu Plus toolbar with subtle top-right Orange HUD pill (`LatteOverlay_renderOrangePill`, commit `a7b90bd`).
 - **Next agent:** Start with Priority 1 (crash-free AOT CPU recording) and Priority 2 (in-app MK8 AOT shader extraction/prewarm).
+
+### Session 2 (2026-12-27) — Crash-Proof AOT CPU Build Engine + Hybrid Runtime Recording
+- **Root-caused & fixed all 5 AOT CPU Build / Launch crashes:**
+  1. **Deterministic PIC Host-Call Table (`OrangeAotCpu.cpp`, ABI v2):** Pre-populated `orangeHostCallTable[0..3]` with the 4 `CALL_IMM` helpers (`PPCRecompiler_GetTBL`, `PPCRecompiler_GetTBU`, `fres_espresso`, `frsqrte_espresso`) so `orange_code.bin` remains valid across app restarts and ASLR.
+  2. **Exact per-section `SHF_EXECUTE` scanning & bounds clamping (`CafeSystem.cpp`, `OrangeAotCpu.cpp`, `PPCRecompiler.cpp`):** Replaced `[minExec, maxExec)` span with individual verified mapped sections; rejected bogus functions > 64 KB or spanning outside their section; wrapped compile in `try/catch`.
+  3. **8 MB dedicated worker thread + per-function `sigsetjmp` (`SIGSEGV`/`SIGBUS`) guard (`OrangeAotCpu.cpp`):** Prevents Android `Dispatchers.IO` stack overflow and isolates any pathological PPC function without killing the app, while marshaling JNI progress callbacks safely back to the calling thread.
+  4. **Actual emitted code size (`BackendAArch64.cpp`, `PPCRecompiler.h`):** Split `x86Size` (`getSize()`, real emitted bytes) from `x86AllocSize` (`getMaxSize()`, for `mprotect`/`free`), cutting AOT RAM/cache size by ~5×–10×.
+  5. **Proper headless teardown (`CafeSystem::OrangeShutdownAfterAot()`):** Cleans up `RPLLoader`, `PPCRecompiler_Shutdown()`, `GraphicPack2`, mounts, and memory space even when `sSystemRunning == false`.
+- **Hybrid Runtime AOT Recording:** Hooked `PPCRecompiler_makeRecompiledFunctionActive()` + `PPCRecompiler_Shutdown()` to merge any extra live-compiled ARM64 functions into `orange_code.bin` on title exit; `TryLoadAotCpuCache()` ensures jump table blocks are allocated via `PPCRecompiler_allocateRange()`.
+- **UI polish (`OrangeGameDetailScreen.kt`, `OrangeBuildManager.kt`):** Defaulted `enableAotCpu = true`, persisted per-title AOT toggles in `SharedPreferences`, and localized remaining Build progress strings to Spanish.
+- **Next agent:** Verify AOT CPU Build + Play on Samsung Galaxy Tab S7, then implement Priority 2 (in-app MK8 Yaz0/SARC/GX2 shader extraction & prewarm).

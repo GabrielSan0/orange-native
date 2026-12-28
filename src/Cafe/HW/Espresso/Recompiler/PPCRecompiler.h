@@ -28,8 +28,9 @@ struct PPCRecFunction_t
 
 	uint32 ppcAddress;
 	uint32 ppcSize; // ppc code size of function
-	void*  x86Code; // pointer to x86 code
-	size_t x86Size;
+	void*  x86Code; // pointer to x86/arm64 code
+	size_t x86Size; // actual emitted code size in bytes
+	size_t x86AllocSize{0}; // full allocator buffer capacity in bytes (for mprotect/free on AArch64)
 	std::vector<ppcRecRange_t> list_ranges;
 	boost::container::small_vector<JumpTableEntry, 2> jumpTableEntries;
 };

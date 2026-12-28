@@ -117,7 +117,7 @@ object OrangeBuildManager {
 
     fun cancelBuild() {
         runCatching { NativeOrangeAot.nativeCancelBuild() }
-        _buildState.update { it.copy(statusMessage = "Cancelling build...") }
+        _buildState.update { it.copy(statusMessage = "Cancelando build...") }
     }
 
     fun deletePack(titleId: Long) {
@@ -164,7 +164,7 @@ object OrangeBuildManager {
             current = 1,
             total = 1,
             overallProgress = if (result.isReady) 1f else 0f,
-            statusMessage = if (result.isReady) "Orange Pack ready!" else (result.lastError.ifBlank { "Build stopped" }),
+            statusMessage = if (result.isReady) "¡Orange Pack listo para jugar!" else (result.lastError.ifBlank { "Build detenido" }),
             errorMessage = if (result.isFailed) result.lastError else null,
         )
     }
