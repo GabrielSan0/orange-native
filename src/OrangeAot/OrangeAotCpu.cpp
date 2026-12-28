@@ -100,7 +100,7 @@ namespace OrangeAot
 			return (static_cast<uint32_t>(ptr[0]) << 24) |
 			       (static_cast<uint32_t>(ptr[1]) << 16) |
 			       (static_cast<uint32_t>(ptr[2]) << 8) |
-			       (static_cast<uint32_t>(ptr[3]);
+			       static_cast<uint32_t>(ptr[3]);
 		}
 
 		inline size_t AlignUp(size_t value, size_t align)
