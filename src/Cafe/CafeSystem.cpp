@@ -1313,6 +1313,24 @@ namespace CafeSystem
 		outRpxSha256.clear();
 		sCurrentRpxSha256.clear();
 
+		// coreinit::InitializeSystemInfo() asserts ppcCyclesSince2000 != 0 during RPLLoader_LoadCoreinit()
+		if (ppcCyclesSince2000 == 0)
+		{
+			uint64 secondsSince2000_UTC = (uint64)(time(NULL) - 946684800);
+			ppcCyclesSince2000_UTC = secondsSince2000_UTC * (uint64)ESPRESSO_CORE_CLOCK;
+			time_t theTime = (time(NULL) - 946684800);
+			{
+				tm* lt = localtime(&theTime);
+#if BOOST_OS_WINDOWS
+				theTime = _mkgmtime(lt);
+#else
+				theTime = timegm(lt);
+#endif
+			}
+			ppcCyclesSince2000 = theTime * (uint64)ESPRESSO_CORE_CLOCK;
+			ppcCyclesSince2000TimerClock = ppcCyclesSince2000 / 20ULL;
+		}
+
 		RPLLoader_LoadCoreinit();
 		LoadMainExecutable();
 		RPLLoader_UpdateDependencies();
