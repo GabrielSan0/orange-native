@@ -58,6 +58,7 @@ bin/graphicPacks/*
 .DS_Store
 
 # Orange Native — NEVER commit games, keys, firmware, extracted shaders, or local packs
+Shaders/
 keys.txt
 prod.keys
 title.keys

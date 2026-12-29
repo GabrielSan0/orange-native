@@ -275,9 +275,8 @@ Java_dev_orangenative_bridge_NativeOrangeAot_nativeBuildGame(
 				bool createdRenderer = false;
 				if (!g_renderer)
 				{
-					auto vkr = std::make_unique<VulkanRenderer>();
-					vkr->InitializeHeadlessForAot();
-					g_renderer = std::move(vkr);
+					g_renderer = std::make_unique<VulkanRenderer>();
+					VulkanRenderer::GetInstance()->InitializeHeadlessForAot();
 					createdRenderer = true;
 				}
 
