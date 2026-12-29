@@ -291,6 +291,8 @@ Java_dev_orangenative_bridge_NativeOrangeAot_nativeBuildGame(
 
 				if (createdRenderer)
 				{
+					if (auto* vkr = VulkanRenderer::GetInstance())
+						vkr->ShutdownHeadlessForAot();
 					g_renderer.reset();
 					WindowSystem::GetWindowInfo().window_main.surface = nullptr;
 				}

@@ -2051,6 +2051,15 @@ void VulkanRenderer::InitializeHeadlessForAot()
 	CreateNullObjects();
 }
 
+void VulkanRenderer::ShutdownHeadlessForAot()
+{
+	if (m_state.currentCommandBuffer != VK_NULL_HANDLE)
+		SubmitCommandBuffer();
+	WaitDeviceIdle();
+	RendererShaderVk::Shutdown();
+	PipelineCompiler::CompileThreadPool_Stop();
+}
+
 void VulkanRenderer::Shutdown()
 {
 	SubmitCommandBuffer();

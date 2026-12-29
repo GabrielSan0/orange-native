@@ -64,6 +64,7 @@ namespace OrangeAot
 						LatteShaderCache_updateCompileQueue(0);
 						delete shaderCache;
 						RendererShaderVk::ShaderCacheLoading_end();
+						RendererShaderVk::ShaderCacheLoading_Close();
 						return false;
 					}
 
@@ -89,6 +90,8 @@ namespace OrangeAot
 			}
 
 			RendererShaderVk::ShaderCacheLoading_end();
+			RendererShaderVk::ShaderCacheLoading_Close();
+			cemuLog_log(LogType::Force, "[OrangeAotShaders] Precompiled {} SPIR-V shaders for {:016x}", outStats.spirvCompiled, titleId);
 		}
 		else
 		{
@@ -130,7 +133,9 @@ namespace OrangeAot
 
 			outStats.pipelinesCompiled = loadedPipelines;
 			stableCache.EndLoading();
+			std::this_thread::sleep_for(std::chrono::milliseconds(50));
 			stableCache.Close();
+			cemuLog_log(LogType::Force, "[OrangeAotShaders] Prewarmed {} Vulkan PSOs for {:016x}", outStats.pipelinesCompiled, titleId);
 		}
 		else
 		{

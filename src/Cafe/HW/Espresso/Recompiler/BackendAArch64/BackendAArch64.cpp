@@ -1713,8 +1713,11 @@ void AArch64GenContext_t::enterRecompilerCode()
 	st4((v8.d - v11.d)[0], AdrPostImm(x9, 32));
 	st4((v12.d - v15.d)[0], AdrPostImm(x9, 32));
 	mov(HCPU_REG, x1); // call argument 2
-	mov(PPC_REC_INSTANCE_REG, (uint64)ppcRecompilerInstanceData);
-	mov(MEM_BASE_REG, (uint64)memory_base);
+	// Load live globals dynamically so Build -> Shutdown -> Play never uses a stale freed pointer
+	mov(x9, (uint64)&ppcRecompilerInstanceData);
+	ldr(PPC_REC_INSTANCE_REG, AdrUimm(x9, 0));
+	mov(x9, (uint64)&memory_base);
+	ldr(MEM_BASE_REG, AdrUimm(x9, 0));
 
 	// branch to recFunc
 	blr(x0); // call argument 1

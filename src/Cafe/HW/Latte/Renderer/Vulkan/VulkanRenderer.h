@@ -246,6 +246,7 @@ public:
 
 	void Initialize() override;
 	void InitializeHeadlessForAot();
+	void ShutdownHeadlessForAot();
 	void Shutdown() override;
 
 	void SwapBuffers(bool swapTV = true, bool swapDRC = true) override;
